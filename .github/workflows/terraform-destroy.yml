@@ -1,0 +1,46 @@
+name: Terraform Destroy
+
+# Manual destroy of an example stack via the libre-devops/terraform-aws action. This workflow only
+# ever runs on a manual dispatch (no push/PR trigger), so nothing is destroyed automatically; it is
+# here for on-demand teardowns. Lint/scan/policy gates are skipped on a destroy run by the action. It
+# needs the role, region and state bucket the account bootstrap publishes to the organisation.
+on:
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: Example stack to destroy.
+        type: choice
+        options: [minimal, complete]
+        default: minimal
+      workspace:
+        description: Terraform workspace (environment).
+        type: string
+        default: dev
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  destroy:
+    name: Plan-destroy and destroy (${{ inputs.stack }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Plan-destroy and destroy the example
+        uses: libre-devops/terraform-aws@de4459da65342ebef5d513550965392c7466fe48 # v1.0.0
+        with:
+          terraform-code-location: examples
+          terraform-stack-to-run-json: '["${{ inputs.stack }}"]'
+          terraform-workspace: ${{ inputs.workspace }}
+          terraform-version: 1.17.3
+          run-terraform-plan: false
+          run-terraform-plan-destroy: true
+          run-terraform-destroy: true
+          aws-role-arn: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          backend-bucket: ${{ secrets.AWS_TFSTATE_BUCKET }}
+          backend-region: ${{ vars.AWS_REGION }}
