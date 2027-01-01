@@ -41,6 +41,9 @@ mock_provider "aws" {
   }
 }
 
+# Mocked so that a test does not sit through the wait before an accept.
+mock_provider "time" {}
+
 variables {
   vpc_endpoint_services = {
     "vpce-svc-ldo-euw2-tst-001" = {
@@ -317,6 +320,32 @@ run "connections_are_accepted_by_key_and_by_id" {
   assert {
     condition     = aws_vpc_endpoint_connection_accepter.this["elsewhere"].vpc_endpoint_service_id == "vpce-svc-0fedcba9876543210"
     error_message = "A connection that gives the id of a service should be accepted on that one."
+  }
+}
+
+run "an_accept_waits_two_minutes_unless_told_otherwise" {
+  command = apply
+
+  variables {
+    accepted_connections = {
+      consumer = { vpc_endpoint_service = "vpce-svc-ldo-euw2-tst-001", vpc_endpoint_id = "vpce-0123456789abcdef0" }
+      old      = { vpc_endpoint_service = "vpce-svc-ldo-euw2-tst-001", vpc_endpoint_id = "vpce-0fedcba9876543210", accept_delay = "0s" }
+    }
+  }
+
+  assert {
+    condition     = time_sleep.before_accept["consumer"].create_duration == "120s"
+    error_message = "An accept should wait two minutes by default, for an endpoint that AWS is still provisioning."
+  }
+
+  assert {
+    condition     = time_sleep.before_accept["old"].create_duration == "0s"
+    error_message = "accept_delay should be able to turn the wait off."
+  }
+
+  assert {
+    condition     = aws_vpc_endpoint_connection_accepter.this["consumer"].vpc_endpoint_id == "vpce-0123456789abcdef0" && aws_vpc_endpoint_connection_accepter.this["old"].vpc_endpoint_id == "vpce-0fedcba9876543210"
+    error_message = "The accepter should take the endpoint's id from the wait, so that it comes after it."
   }
 }
 
@@ -758,6 +787,18 @@ run "refuses_a_malformed_service_id" {
   variables {
     accepted_connections = {
       consumer = { vpc_endpoint_service_id = "vpce-0123456789abcdef0", vpc_endpoint_id = "vpce-0123456789abcdef0" }
+    }
+  }
+
+  expect_failures = [var.accepted_connections]
+}
+
+run "refuses_an_accept_delay_that_is_not_a_duration" {
+  command = plan
+
+  variables {
+    accepted_connections = {
+      consumer = { vpc_endpoint_service = "vpce-svc-ldo-euw2-tst-001", vpc_endpoint_id = "vpce-0123456789abcdef0", accept_delay = "2 minutes" }
     }
   }
 

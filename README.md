@@ -38,6 +38,7 @@ with no peering and no route between the two networks. The consumer makes an end
 | `network_load_balancer_arns`, `gateway_load_balancer_arns` | one of them is required | The kind of load balancer is the input you give. |
 | `private_dns_name` | none | It needs a public domain of yours. Without one, consumers use the DNS name of their own endpoint. |
 | `connection_events` of a notification | all four | Connect, Accept, Reject and Delete. |
+| `accept_delay` of an accepted connection | 120s | AWS refuses an endpoint that it is still provisioning. See [Accepting a connection](#accepting-a-connection). |
 | `supported_ip_address_types`, `supported_regions` | left to AWS | See [Other Regions and IPv6](#other-regions-and-ipv6). |
 
 Each default can be changed for a service. The module warns at plan when a service accepts every
@@ -74,6 +75,18 @@ on this one. It would then wait for the acceptance, which waits for the endpoint
 
 For an endpoint in another account, write its id, which the consumer gives you. For a service made elsewhere,
 give `vpc_endpoint_service_id` in place of `vpc_endpoint_service`.
+
+The module waits before each accept, two minutes unless `accept_delay` says otherwise:
+
+- **What AWS does:** an endpoint shows `pendingAcceptance` within seconds, but an accept is refused while
+  the endpoint is still being provisioned. The refusal comes back as a success that lists the endpoint as
+  unsuccessful.
+- **What you would see:** the provider does not read that list
+  ([issue 51670](https://github.com/hashicorp/terraform-provider-aws/issues/51670)). It waits 20 minutes,
+  which cannot be changed, and ends with `timeout while waiting for state to become 'available' (last
+  state: 'pendingacceptance')`. The next apply accepts the connection.
+- **What the module does:** it waits `accept_delay` first, which matters for an endpoint made in the same
+  apply. Set `accept_delay = "0s"` for an endpoint that was made some minutes ago.
 
 ### The load balancer
 
@@ -297,12 +310,14 @@ The Requirements, Providers, Inputs, Outputs, and Resources below are generated 
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.17.0, < 2.0.0 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.0.0, < 7.0.0 |
+| <a name="requirement_time"></a> [time](#requirement\_time) | >= 0.9.0, < 1.0.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
 | <a name="provider_aws"></a> [aws](#provider\_aws) | >= 6.0.0, < 7.0.0 |
+| <a name="provider_time"></a> [time](#provider\_time) | >= 0.9.0, < 1.0.0 |
 
 ## Modules
 
@@ -316,12 +331,13 @@ No modules.
 | [aws_vpc_endpoint_connection_notification.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_endpoint_connection_notification) | resource |
 | [aws_vpc_endpoint_service.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_endpoint_service) | resource |
 | [aws_vpc_endpoint_service_private_dns_verification.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_endpoint_service_private_dns_verification) | resource |
+| [time_sleep.before_accept](https://registry.terraform.io/providers/hashicorp/time/latest/docs/resources/sleep) | resource |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_accepted_connections"></a> [accepted\_connections](#input\_accepted\_connections) | Connections to accept, keyed by a label of your own. vpc\_endpoint\_id is the consumer's endpoint, by<br/>reference, or by its id when it is in another account. The service is exactly one of these:<br/>- vpc\_endpoint\_service, the key of one of vpc\_endpoint\_services.<br/>- vpc\_endpoint\_service\_id, the id of a service made elsewhere.<br/><br/>It is a variable of its own so that one configuration can hold both sides: the consumer's endpoint<br/>takes its service\_name from this module, and its id comes back here. | <pre>map(object({<br/>    vpc_endpoint_service    = optional(string)<br/>    vpc_endpoint_service_id = optional(string)<br/>    vpc_endpoint_id         = string<br/>  }))</pre> | `{}` | no |
+| <a name="input_accepted_connections"></a> [accepted\_connections](#input\_accepted\_connections) | Connections to accept, keyed by a label of your own. vpc\_endpoint\_id is the consumer's endpoint, by<br/>reference, or by its id when it is in another account. The service is exactly one of these:<br/>- vpc\_endpoint\_service, the key of one of vpc\_endpoint\_services.<br/>- vpc\_endpoint\_service\_id, the id of a service made elsewhere.<br/><br/>It is a variable of its own so that one configuration can hold both sides: the consumer's endpoint<br/>takes its service\_name from this module, and its id comes back here.<br/><br/>accept\_delay is how long to wait before the accept, as a number and ms, s, m or h. AWS refuses an<br/>endpoint that it is still provisioning, and the provider then waits 20 minutes for nothing. "0s"<br/>is no wait, for an endpoint that was made some minutes ago. | <pre>map(object({<br/>    vpc_endpoint_service    = optional(string)<br/>    vpc_endpoint_service_id = optional(string)<br/>    vpc_endpoint_id         = string<br/>    accept_delay            = optional(string, "120s")<br/>  }))</pre> | `{}` | no |
 | <a name="input_region"></a> [region](#input\_region) | Region to create the endpoint services in, which has to be the Region of their load balancers. Unset means the provider's region. | `string` | `null` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags to apply to the endpoint services. Each one also gets a Name tag, which is its own name. Nothing else that this module makes takes tags. | `map(string)` | `{}` | no |
 | <a name="input_vpc_endpoint_services"></a> [vpc\_endpoint\_services](#input\_vpc\_endpoint\_services) | Endpoint services to create, keyed by name, which becomes the Name tag. Each one takes the ARNs of<br/>its load balancers, by reference, in exactly one of these:<br/>- network\_load\_balancer\_arns, for consumers with an interface endpoint. A Network Load Balancer is<br/>  in one endpoint service only.<br/>- gateway\_load\_balancer\_arns, for consumers with a Gateway Load Balancer endpoint.<br/><br/>Secure defaults, each of which can be changed for a service:<br/>- acceptance\_required = true, so a connection carries nothing until it is accepted, in<br/>  accepted\_connections or by hand. False accepts every connection by itself.<br/>- allowed\_principals = [], so nobody can connect until somebody is named.<br/><br/>PRINCIPALS: an account (arn:aws:iam::111122223333:root, which is every principal in it), a role<br/>(arn:aws:iam::111122223333:role/name) or a user (arn:aws:iam::111122223333:user/name). An ARN with a<br/>path in it is not taken. "*" is every principal of every account. The list is the whole of it: a<br/>principal that was added some other way is taken off at the next apply.<br/><br/>PRIVATE DNS: private\_dns\_name is a name of your own, in lowercase, that consumers can reach the<br/>service by. Your domain's public DNS has to hold the record in the private\_dns\_verification\_records<br/>output first. Once it does, verify\_private\_dns = true starts the check, and wait\_for\_verification =<br/>true makes the apply wait for its result. Only a service on Network Load Balancers takes one.<br/><br/>NOTIFICATIONS: notifications is a map keyed by a name of your own with no slash in it.<br/>connection\_notification\_arn is an SNS topic whose policy lets vpce.amazonaws.com publish to it.<br/>connection\_events is all four events unless given: Connect, Accept, Reject and Delete.<br/><br/>supported\_ip\_address\_types is ipv4, ipv6 or both. supported\_regions is every Region that consumers<br/>may connect from, the service's own one included. Both are left to AWS unless given. tags are added<br/>to the module's tags. timeouts sets the timeouts of a service and verification\_timeouts that of the<br/>DNS check; each key left unset uses the provider's default. | <pre>map(object({<br/>    network_load_balancer_arns = optional(set(string), [])<br/>    gateway_load_balancer_arns = optional(set(string), [])<br/><br/>    acceptance_required = optional(bool, true)<br/>    allowed_principals  = optional(set(string), [])<br/><br/>    private_dns_name      = optional(string)<br/>    verify_private_dns    = optional(bool, false)<br/>    wait_for_verification = optional(bool)<br/><br/>    supported_ip_address_types = optional(set(string))<br/>    supported_regions          = optional(set(string))<br/><br/>    notifications = optional(map(object({<br/>      connection_notification_arn = string<br/>      connection_events           = optional(set(string), ["Accept", "Connect", "Delete", "Reject"])<br/>    })), {})<br/><br/>    tags = optional(map(string), {})<br/><br/>    timeouts = optional(object({<br/>      create = optional(string)<br/>      update = optional(string)<br/>      delete = optional(string)<br/>    }), {})<br/>    verification_timeouts = optional(object({<br/>      create = optional(string)<br/>    }), {})<br/>  }))</pre> | `{}` | no |

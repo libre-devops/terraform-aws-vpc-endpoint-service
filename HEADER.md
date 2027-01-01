@@ -38,6 +38,7 @@ with no peering and no route between the two networks. The consumer makes an end
 | `network_load_balancer_arns`, `gateway_load_balancer_arns` | one of them is required | The kind of load balancer is the input you give. |
 | `private_dns_name` | none | It needs a public domain of yours. Without one, consumers use the DNS name of their own endpoint. |
 | `connection_events` of a notification | all four | Connect, Accept, Reject and Delete. |
+| `accept_delay` of an accepted connection | 120s | AWS refuses an endpoint that it is still provisioning. See [Accepting a connection](#accepting-a-connection). |
 | `supported_ip_address_types`, `supported_regions` | left to AWS | See [Other Regions and IPv6](#other-regions-and-ipv6). |
 
 Each default can be changed for a service. The module warns at plan when a service accepts every
@@ -74,6 +75,18 @@ on this one. It would then wait for the acceptance, which waits for the endpoint
 
 For an endpoint in another account, write its id, which the consumer gives you. For a service made elsewhere,
 give `vpc_endpoint_service_id` in place of `vpc_endpoint_service`.
+
+The module waits before each accept, two minutes unless `accept_delay` says otherwise:
+
+- **What AWS does:** an endpoint shows `pendingAcceptance` within seconds, but an accept is refused while
+  the endpoint is still being provisioned. The refusal comes back as a success that lists the endpoint as
+  unsuccessful.
+- **What you would see:** the provider does not read that list
+  ([issue 51670](https://github.com/hashicorp/terraform-provider-aws/issues/51670)). It waits 20 minutes,
+  which cannot be changed, and ends with `timeout while waiting for state to become 'available' (last
+  state: 'pendingacceptance')`. The next apply accepts the connection.
+- **What the module does:** it waits `accept_delay` first, which matters for an endpoint made in the same
+  apply. Set `accept_delay = "0s"` for an endpoint that was made some minutes ago.
 
 ### The load balancer
 

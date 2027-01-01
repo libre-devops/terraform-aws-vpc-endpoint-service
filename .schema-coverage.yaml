@@ -12,3 +12,7 @@ exclusions:
     reason: >-
       A consumer's notification belongs with its endpoint. Here a notification is always about an
       endpoint service, and the provider takes one or the other.
+  - path: time_sleep.destroy_duration
+    reason: >-
+      The wait is for AWS to finish an endpoint before it is accepted. Nothing has to be waited for
+      when the acceptance is taken away.

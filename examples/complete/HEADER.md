@@ -28,8 +28,9 @@ destroys it.
 | Consumer | A VPC of its own, with no route to the other, and an interface endpoint to the service in two zones. |
 
 The endpoint takes the name of the service from this module, and its id goes back into
-`accepted_connections`, so the connection is accepted in the same apply. For a consumer in another account,
-put that account in `allowed_principals` and write the id of its endpoint.
+`accepted_connections`, so the connection is accepted in the same apply, after the module's two minute wait
+for AWS to finish the endpoint. For a consumer in another account, put that account in `allowed_principals`
+and write the id of its endpoint.
 
 The target group is empty, as it is before an Auto Scaling group or an Amazon ECS service fills it, so nothing
 answers behind the endpoint.

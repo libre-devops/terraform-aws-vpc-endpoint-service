@@ -7,11 +7,16 @@ variable "accepted_connections" {
 
     It is a variable of its own so that one configuration can hold both sides: the consumer's endpoint
     takes its service_name from this module, and its id comes back here.
+
+    accept_delay is how long to wait before the accept, as a number and ms, s, m or h. AWS refuses an
+    endpoint that it is still provisioning, and the provider then waits 20 minutes for nothing. "0s"
+    is no wait, for an endpoint that was made some minutes ago.
   EOT
   type = map(object({
     vpc_endpoint_service    = optional(string)
     vpc_endpoint_service_id = optional(string)
     vpc_endpoint_id         = string
+    accept_delay            = optional(string, "120s")
   }))
   default  = {}
   nullable = false
@@ -34,6 +39,11 @@ variable "accepted_connections" {
   validation {
     condition     = alltrue([for connection in values(var.accepted_connections) : can(regex("^vpce-[0-9a-f]+$", connection.vpc_endpoint_id))])
     error_message = "vpc_endpoint_id must be the id of a VPC endpoint, such as vpce-0123456789abcdef0."
+  }
+
+  validation {
+    condition     = alltrue([for connection in values(var.accepted_connections) : can(regex("^[0-9]+(\\.[0-9]+)?(ms|s|m|h)$", connection.accept_delay))])
+    error_message = "accept_delay must be a number and a unit of ms, s, m or h, such as 120s or 2m. Use 0s for no wait."
   }
 }
 

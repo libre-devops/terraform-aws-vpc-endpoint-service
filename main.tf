@@ -65,11 +65,24 @@ resource "aws_vpc_endpoint_connection_notification" "this" {
 
 # Nothing that a consumer reads from this module depends on this resource, so the consumer's endpoint can
 # take its service name from here and hand its id back in the same configuration.
+# AWS refuses to accept an endpoint that it is still provisioning, and the provider does not see the
+# refusal: it waits 20 minutes for a connection that nobody accepted. So each accept waits first, which
+# is what saves an endpoint made in the same apply. An accept_delay of "0s" is no wait.
+resource "time_sleep" "before_accept" {
+  for_each = var.accepted_connections
+
+  create_duration = each.value.accept_delay
+
+  triggers = {
+    vpc_endpoint_id = each.value.vpc_endpoint_id
+  }
+}
+
 resource "aws_vpc_endpoint_connection_accepter" "this" {
   for_each = var.accepted_connections
 
   region = var.region
 
   vpc_endpoint_service_id = each.value.vpc_endpoint_service != null ? aws_vpc_endpoint_service.this[each.value.vpc_endpoint_service].id : each.value.vpc_endpoint_service_id
-  vpc_endpoint_id         = each.value.vpc_endpoint_id
+  vpc_endpoint_id         = time_sleep.before_accept[each.key].triggers["vpc_endpoint_id"]
 }

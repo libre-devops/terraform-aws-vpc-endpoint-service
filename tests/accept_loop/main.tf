@@ -1,7 +1,7 @@
 # Both sides in one configuration, with nothing known until apply: the load balancer, the topic, the
 # service, the consumer's endpoint that takes the service's name, and the acceptance that takes the
 # endpoint's id. Were an output of the service to depend on the accepter, this would be a cycle and
-# Terraform would refuse it. The aws provider is declared here so that the mocked one is passed down.
+# Terraform would refuse it. The providers are declared here so that the mocked ones are passed down.
 terraform {
   required_version = ">= 1.17.0, < 2.0.0"
 
@@ -9,6 +9,11 @@ terraform {
     aws = {
       source  = "hashicorp/aws"
       version = ">= 6.0.0, < 7.0.0"
+    }
+
+    time = {
+      source  = "hashicorp/time"
+      version = ">= 0.9.0, < 1.0.0"
     }
   }
 }
