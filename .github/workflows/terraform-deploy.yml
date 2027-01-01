@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
 
       - name: Plan and apply the example
-        uses: libre-devops/terraform-aws@de4459da65342ebef5d513550965392c7466fe48 # v1.0.0
+        uses: libre-devops/terraform-aws@619e244cd094656e85f721ba7ed0367256462815 # v1.0.2
         with:
           terraform-code-location: examples
           terraform-stack-to-run-json: '["${{ inputs.stack }}"]'
