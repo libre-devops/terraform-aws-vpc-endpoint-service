@@ -17,7 +17,7 @@ locals {
 
 module "vpc" {
   source  = "libre-devops/vpc/aws"
-  version = "~> 6.0, >= 6.0.1"
+  version = "~> 6.2"
 
   vpcs = {
     (local.vpc_name) = {
@@ -39,7 +39,7 @@ module "lb" {
   load_balancers = {
     (local.nlb_name) = {
       load_balancer_type = "network"
-      subnets            = module.vpc.subnet_ids_by_route_table["${local.vpc_name}/private"]
+      subnets            = module.vpc.subnet_ids_by_vpc[local.vpc_name]
     }
   }
 }

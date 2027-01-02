@@ -49,7 +49,7 @@ module "tags" {
 # endpoint can only be in a zone that its service is in.
 module "vpc" {
   source  = "libre-devops/vpc/aws"
-  version = "~> 6.0, >= 6.0.1"
+  version = "~> 6.2"
 
   region = local.region
   tags   = module.tags.tags
@@ -120,7 +120,7 @@ module "lb" {
   load_balancers = {
     (local.nlb_name) = {
       load_balancer_type = "network"
-      subnets            = module.vpc.subnet_ids_by_route_table["${local.provider_vpc_name}/private"]
+      subnets            = module.vpc.subnet_ids_by_vpc[local.provider_vpc_name]
       security_groups    = [module.security_group.ids[local.nlb_group_name]]
 
       listeners = {
@@ -173,7 +173,7 @@ module "vpc_endpoint" {
     (local.endpoint_name) = {
       vpc_id             = module.vpc.ids[local.consumer_vpc_name]
       service_name       = module.vpc_endpoint_service.service_names[local.service_name]
-      subnet_ids         = module.vpc.subnet_ids_by_route_table["${local.consumer_vpc_name}/private"]
+      subnet_ids         = module.vpc.subnet_ids_by_vpc[local.consumer_vpc_name]
       security_group_ids = [module.security_group.ids[local.endpoint_group_name]]
 
       # Only an AWS service takes an endpoint policy, so there is nothing to look up. Private DNS is off by

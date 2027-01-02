@@ -51,7 +51,7 @@ locals {
 
 module "vpc" {
   source  = "libre-devops/vpc/aws"
-  version = "~> 6.0, >= 6.0.1"
+  version = "~> 6.2"
 
   vpcs = {
     (local.vpc_name) = {
@@ -73,7 +73,7 @@ module "lb" {
   load_balancers = {
     (local.nlb_name) = {
       load_balancer_type = "network"
-      subnets            = module.vpc.subnet_ids_by_route_table["${local.vpc_name}/private"]
+      subnets            = module.vpc.subnet_ids_by_vpc[local.vpc_name]
     }
   }
 }
@@ -110,7 +110,7 @@ module "vpc_endpoint_service" {
 | Name | Source | Version |
 | ---- | ------ | ------- |
 | <a name="module_lb"></a> [lb](#module\_lb) | libre-devops/lb/aws | ~> 6.0 |
-| <a name="module_vpc"></a> [vpc](#module\_vpc) | libre-devops/vpc/aws | ~> 6.0, >= 6.0.1 |
+| <a name="module_vpc"></a> [vpc](#module\_vpc) | libre-devops/vpc/aws | ~> 6.2 |
 | <a name="module_vpc_endpoint_service"></a> [vpc\_endpoint\_service](#module\_vpc\_endpoint\_service) | ../../ | n/a |
 
 ## Resources
