@@ -35,7 +35,7 @@ and write the id of its endpoint.
 The target group is empty, as it is before an Auto Scaling group or an Amazon ECS service fills it, so nothing
 answers behind the endpoint.
 
-The plan warns that the load balancer has no access logs and no deletion protection, that its listener passes
-TCP through, and that the VPCs have no flow logs. A test stack can do without them.
+The plan warns that the load balancer has no access logs and no deletion protection, and that its listener
+passes TCP through. A test stack can do without them.
 
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)

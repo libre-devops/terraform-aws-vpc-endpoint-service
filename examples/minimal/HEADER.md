@@ -23,8 +23,7 @@ load balancer has no listener, because there is no application behind it here. T
 Terraform workspace (`terraform.workspace`), not a variable. Run it with `just e2e minimal`, which applies
 the stack then always destroys it.
 
-The plan warns that the load balancer has no security group, no access logs and no deletion protection, and
-that the VPC has no flow log. A test stack can do without them. Give one of your own a security group from the
-start: it cannot be added later.
+The plan warns that the load balancer has no security group, no access logs and no deletion protection. A test
+stack can do without them. Give one of your own a security group from the start: it cannot be added later.
 
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)
